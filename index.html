@@ -13,7 +13,6 @@
   html,body{width:100%;height:100%;}
   body{background:#000;color:#fff;font-family:"Georgia","SimSun","serif";overflow-x:hidden;}
 
-  /* 开屏 */
   #splash{
     position:fixed;inset:0;z-index:100;overflow:hidden;
     background:
@@ -551,18 +550,16 @@
 
   .edit-empty{text-align:center;padding:60px 20px;color:#666;font-size:15px;letter-spacing:.2em;}
 
-  /* ============ 手机全屏适配 ============ */
+  /* 手机全屏适配 */
   @media (max-width:768px){
     body{font-size:14px;}
     #splash,#intro,#gallery,#editPage{width:100vw;min-height:100vh;min-height:100dvh;}
     #splash{padding:0;}
-
     .cross-img-wrap{width:min(70vw,300px);height:min(70vw,300px);}
     .splash-title .en{font-size:clamp(16px,5vw,28px);letter-spacing:.18em;}
     .splash-title .zh{font-size:clamp(11px,3.2vw,16px);letter-spacing:.35em;}
     .splash-btns{flex-direction:column;gap:14px;margin-top:5vh;width:100%;padding:0 20px;}
     .enter-btn,.intro-btn{width:100%;max-width:320px;padding:16px 20px;font-size:14px;letter-spacing:.2em;box-sizing:border-box;}
-
     #intro{padding:40px 16px 60px;}
     .intro-card{padding:34px 18px 30px;border-radius:10px 0 10px 0;}
     .intro-card .card-title{font-size:20px;margin-bottom:18px;}
@@ -570,7 +567,6 @@
     .intro-card .watermark{font-size:110px;}
     .intro-head h1{font-size:clamp(24px,7vw,38px);letter-spacing:.15em;}
     .intro-head .sub{font-size:11px;letter-spacing:.25em;}
-
     .gallery-head{padding:44px 12px 24px;}
     .gallery-head h1{font-size:clamp(24px,7vw,40px);letter-spacing:.12em;}
     .gallery-sub{font-size:11px;letter-spacing:.3em;}
@@ -589,7 +585,6 @@
     .card.cat-creation .chain-deco{font-size:14px;letter-spacing:6px;}
     .card.cat-theme .eye{font-size:22px;}
     .card.cat-theme .theme-label{font-size:9px;letter-spacing:.25em;}
-
     #editPage{padding:24px 12px 60px;}
     .edit-head h2{font-size:22px;}
     .cloud-bar{flex-direction:column;align-items:stretch;gap:10px;padding:0 4px;}
@@ -599,8 +594,6 @@
     .edit-item .field-row label{width:44px;font-size:11px;}
     .edit-item .field-row input,.edit-item .field-row select{font-size:13px;padding:8px 10px;}
   }
-
-  /* 超小屏 */
   @media (max-width:380px){
     .grid{grid-template-columns:1fr;}
     .enter-btn,.intro-btn{font-size:12px;padding:14px 12px;}
@@ -726,7 +719,13 @@
 <div id="editPage">
   <div class="edit-head">
     <h2>✟ 编辑模式 ✟</h2>
-    <p>从相册选图/视频自动上传到仓库 · 选类别 · 标价 · 保存到 GitHub</p>
+    <p>粘贴 Token · 从相册选图/视频自动上传 · 选类别 · 标价 · 保存到 GitHub</p>
+  </div>
+
+  <div style="text-align:center;margin-bottom:16px;">
+    <input type="password" id="tokenInput" placeholder="粘贴 GitHub Token" 
+      style="width:320px;max-width:80%;padding:10px 14px;background:#0d060b;border:1px solid #FF67C2;border-radius:4px;color:#fff;font-size:13px;">
+    <button id="saveTokenBtn" style="padding:10px 20px;margin-left:8px;background:#FF67C2;border:none;border-radius:4px;cursor:pointer;font-size:13px;color:#000;">保存 Token</button>
   </div>
 
   <div class="cloud-bar">
@@ -746,7 +745,8 @@
   const GITHUB_USER = 'MoriYuori';
   const GITHUB_REPO = 'Chiree-sPick-Studio';
   const GITHUB_BRANCH = 'main';
-  const GITHUB_TOKEN = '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';
+  // Token 不再写死，进 #edit 手动粘贴
+  let GITHUB_TOKEN = localStorage.getItem('gh_token') || '';
   // ============================================================
 
   const canvas = document.getElementById('particles');
@@ -1046,11 +1046,14 @@
   }
 
   const API_BASE = `https://api.github.com/repos/${GITHUB_USER}/${GITHUB_REPO}/contents`;
-  const HEADERS = {
-    'Authorization': `token ${GITHUB_TOKEN}`,
-    'Accept': 'application/vnd.github.v3+json',
-    'Content-Type': 'application/json'
-  };
+
+  function getHeaders(){
+    return {
+      'Authorization': `token ${GITHUB_TOKEN}`,
+      'Accept': 'application/vnd.github.v3+json',
+      'Content-Type': 'application/json'
+    };
+  }
 
   function setStatus(msg, isError){
     const statusEl = document.getElementById('cloudStatus');
@@ -1059,6 +1062,10 @@
   }
 
   async function uploadToGitHub(file, item, itemEl){
+    if(!GITHUB_TOKEN){
+      setStatus('⚠ 请先在上方粘贴 GitHub Token 并点保存', true);
+      return;
+    }
     setStatus('☁ 正在上传到 GitHub...');
     const coverWrap = itemEl.querySelector('.cover-wrap');
     if(coverWrap){
@@ -1074,7 +1081,7 @@
 
       const res = await fetch(`${API_BASE}/${path}`, {
         method: 'PUT',
-        headers: HEADERS,
+        headers: getHeaders(),
         body: JSON.stringify({
           message: `upload ${safeName}`,
           content: base64Content,
@@ -1113,6 +1120,10 @@
   }
 
   async function loadFromGitHub(){
+    if(!GITHUB_TOKEN){
+      setStatus('⚠ 请先在上方粘贴 GitHub Token 并点保存', true);
+      return;
+    }
     try{
       setStatus('☁ 正在从 GitHub 加载...');
       const res = await fetch(`${API_BASE}/styles.json?ref=${GITHUB_BRANCH}&t=${Date.now()}`, {
@@ -1137,6 +1148,10 @@
   }
 
   async function saveToGitHub(silent){
+    if(!GITHUB_TOKEN){
+      setStatus('⚠ 请先在上方粘贴 GitHub Token 并点保存', true);
+      return;
+    }
     try{
       if(!silent) setStatus('☁ 正在保存到 GitHub...');
 
@@ -1161,7 +1176,7 @@
 
       const res = await fetch(`${API_BASE}/styles.json`, {
         method: 'PUT',
-        headers: HEADERS,
+        headers: getHeaders(),
         body: JSON.stringify(body)
       });
       if(!res.ok){
@@ -1191,6 +1206,17 @@
     if(last) last.scrollIntoView({behavior:'smooth', block:'center'});
   });
 
+  // Token 保存逻辑
+  document.getElementById('saveTokenBtn').addEventListener('click', function(){
+    const val = document.getElementById('tokenInput').value.trim();
+    if(!val){ alert('请粘贴 Token'); return; }
+    GITHUB_TOKEN = val;
+    localStorage.setItem('gh_token', val);
+    alert('Token 已保存到本浏览器');
+  });
+  const tokenInput = document.getElementById('tokenInput');
+  if(tokenInput && GITHUB_TOKEN) tokenInput.value = GITHUB_TOKEN;
+
   function checkHash(){
     const hash = window.location.hash;
     if(hash === '#edit'){ showEdit(); }
@@ -1208,18 +1234,20 @@
   (async function initApp(){
     resize(); draw();
     checkHash();
-    try{
-      const res = await fetch(`${API_BASE}/styles.json?ref=${GITHUB_BRANCH}&t=${Date.now()}`);
-      if(res.ok){
-        const data = await res.json();
-        const content = atob(data.content.replace(/\n/g, ''));
-        const record = JSON.parse(content);
-        if(Array.isArray(record) && record.length > 0){
-          styleItems = record;
-          renderCards(currentFilter);
+    if(GITHUB_TOKEN){
+      try{
+        const res = await fetch(`${API_BASE}/styles.json?ref=${GITHUB_BRANCH}&t=${Date.now()}`);
+        if(res.ok){
+          const data = await res.json();
+          const content = atob(data.content.replace(/\n/g, ''));
+          const record = JSON.parse(content);
+          if(Array.isArray(record) && record.length > 0){
+            styleItems = record;
+            renderCards(currentFilter);
+          }
         }
-      }
-    }catch(e){}
+      }catch(e){}
+    }
     renderCards('all');
   })();
 
